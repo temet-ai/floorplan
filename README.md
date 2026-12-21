@@ -8,6 +8,30 @@ The picture is drawn from a Blender model of the house. A script builds the mode
 
 It was made on one real house, and `example/` holds a made-up cottage that goes the whole way, from a PDF plan to a Home Assistant running in Docker on your own machine.
 
+## Set it up
+
+Paste one line into the coding agent you already use. It has been run on Linux; macOS has not been tried yet.
+
+```
+Read https://github.com/temet-ai/floorplan/blob/main/AGENTS.md, then put my house on my Home Assistant.
+```
+
+The agent clones this repository, installs what is missing, runs the made-up example cottage so you can see the result, and then takes your house through the steps. It asks you for the architect's drawings, phone video of the house, and your Home Assistant's address, and stops for the decisions that are yours. To see the example only:
+
+```
+Read https://github.com/temet-ai/floorplan/blob/main/AGENTS.md, then show me the example cottage on its own Home Assistant.
+```
+
+Or by hand:
+
+```
+git clone https://github.com/temet-ai/floorplan && cd floorplan
+uv venv --python 3.12 .venv && uv pip install --python .venv -r requirements.txt
+python3 tools/check_setup.py
+```
+
+then [step 2](guide/02-try-the-example.md). In Claude Code, opening the folder loads the skills in `skills/` and the agents in `agents/`, and offers the Blender MCP server from `.mcp.json`.
+
 ## The steps
 
 | Step | What you do | What you have at the end |
@@ -26,16 +50,6 @@ It was made on one real house, and `example/` holds a made-up cottage that goes 
 Those ten steps put the house on its dashboard with its rooms, its lamps, the roof and the storeys that lift off. [Add more](guide/add-more.md) adds the rest one piece at a time, when a house has it: the house's own weather, sprinklers and a garden map, alarm zones, cameras, and icons for any device.
 
 Each page says what goes in and comes out, the commands, how to tell it is right, what to ask the owner, and what happened on the first house. [guide/lessons.md](guide/lessons.md) holds every rule the first house left behind, with what happened.
-
-## Quick start
-
-```
-git clone https://github.com/temet-ai/floorplan && cd floorplan
-uv venv --python 3.12 .venv && uv pip install --python .venv -r requirements.txt
-python3 tools/check_setup.py
-```
-
-Then [step 2](guide/02-try-the-example.md) runs the example. With Claude Code, open this folder and ask it to take you through `guide/02-try-the-example.md`: it loads the skills in `skills/` and the agents in `agents/`, and offers the Blender MCP server from `.mcp.json`.
 
 ## What is in the folder
 

@@ -2,6 +2,15 @@
 
 You are helping someone put their house on their Home Assistant dashboard as a tappable picture: the architect's CAD PDFs become a Blender model, the model becomes isometric picture layers, and the layers go on a dashboard with the house map card. The person is the owner of the house, or works for them. This page is how to work; `README.md` lists the steps, and each step is a page in `guide/`. Show the person `guide/pictures/path.jpg` first: it is what the steps make.
 
+## If you came here from a link
+
+The person pasted a line asking you to read this page. Set up first, then go on with "How to work through the guide":
+
+1. Ask where to put the repository (default `~/floorplan`), then `git clone https://github.com/temet-ai/floorplan` there and work from that folder from now on.
+2. Run `python3 tools/check_setup.py` and install what it calls `missing`, following [step 1](guide/01-set-up.md). Ask before anything that needs their password, and tell them what each install is for.
+3. If you are Claude Code, tell the person to start a new session in that folder, so the skills, agents and Blender MCP server load; that session reads this page again. Any other agent goes on: it reads the skill for each step from `skills/` as instructions.
+4. If they asked for the example only, run [step 2](guide/02-try-the-example.md), give them the address and the login, and stop.
+
 What you work with:
 
 - `guide/`: one page per step, in order, and `add-more.md` for what is added after the house is on the dashboard.
