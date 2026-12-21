@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garden map</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --ink: #14202b; --soft: #5a6874; --line: #cfd8dd; --page: #e9f0ee; --sheet: #fbfdfc; --blue: #1449c8; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { font: 15px/1.35 "Inter", "Noto Sans", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--page); display: grid; grid-template: "list map" minmax(0, 1fr) / 292px minmax(0, 1fr); overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }
+
+aside { grid-area: list; background: var(--sheet); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+header { display: flex; align-items: baseline; justify-content: space-between; padding: 16px 16px 10px; }
+h1 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; }
+#saved { font-size: 13px; color: var(--soft); }
+#saved.bad { color: #b3140c; font-weight: 600; }
+#stations { list-style: none; padding: 0 8px 12px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; }
+#stations li { flex: 1 1 44px; max-height: 64px; min-height: 44px; display: flex; }
+#stations button { flex: 1; display: grid; grid-template-columns: 40px 1fr auto; gap: 0 10px; align-items: center; text-align: left; padding: 4px 8px; border-radius: 6px; }
+#stations button:hover { background: #eaf0f3; }
+#stations button[aria-pressed=true] { background: var(--ink); color: #fff; }
+#stations b { display: grid; place-items: center; height: 30px; font-size: 13px; font-weight: 700; border-radius: 4px; }
+#stations span { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#stations small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 400; color: var(--soft); }
+#stations i { font-style: normal; font-variant-numeric: tabular-nums; font-size: 13.5px; color: var(--soft); }
+#stations [aria-pressed=true] small, #stations [aria-pressed=true] i { color: #c9d4dc; }
+.none b { background: repeating-linear-gradient(45deg, #fff 0 4px, #c6d0d6 4px 6px); }
+
+main { grid-area: map; position: relative; min-width: 0; min-height: 0; }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.bar { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; z-index: 1; }
+.set { display: flex; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 1px 4px #14202b26; pointer-events: auto; overflow: hidden; }
+.set button { padding: 0 14px; height: 42px; min-width: 42px; font-weight: 550; }
+.set button + button { border-left: 1px solid var(--line); }
+.set button:hover { background: #eaf0f3; }
+.set button[aria-pressed=true] { background: var(--blue); color: #fff; }
+.set button:disabled { color: #a9b5bd; cursor: default; background: none; }
+.set input { border: 0; background: #fff; padding: 0 12px; height: 42px; width: 230px; }
+.set .remove { color: #b3140c; }
+.set svg { position: static; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: none; pointer-events: none; }
+.set input:focus-visible { outline-offset: -3px; }
+#context { display: flex; gap: 8px; min-width: 0; }
+.push { margin-left: auto; }
+#say { align-self: center; background: var(--ink); color: #fff; border-radius: 6px; padding: 6px 12px; font-size: 14px; }
+[hidden] { display: none !important; }
+
+.area { stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.area.free { fill: url(#hatch); stroke-dasharray: 5 4; }
+.give .area, .edit .area { cursor: pointer; }
+.give .area:hover, .area.lit { stroke-width: 4; }
+.area.held { stroke: var(--blue); stroke-width: 4; }
+.split #map, .draw #map { cursor: crosshair; }
+.name { text-anchor: middle; dominant-baseline: central; fill: #fff; stroke: #0c1620; paint-order: stroke; stroke-linejoin: round; pointer-events: none; font-weight: 650; }
+.name.free { font-weight: 500; }
+.ink { fill: none; stroke: var(--blue); stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.ink.shape { fill: #1449c840; }
+.corner.picked { fill: var(--blue); stroke: #fff; }
+.corner { fill: #fff; stroke: var(--blue); stroke-width: 3; vector-effect: non-scaling-stroke; cursor: grab; pointer-events: none; }
+.between { fill: var(--blue); stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+
+@media (max-width: 760px) {
+  body { grid-template: "map" minmax(0, 1fr) "list" auto / minmax(0, 1fr); }
+  aside { border: 0; border-top: 1px solid var(--line); }
+  header { padding: 6px 8px 2px 14px; height: 52px; align-items: center; gap: 8px; }
+  header:has([data-busy]) h1, header:has([data-busy]) #saved:not(.bad) { display: none; }
+  h1 { font-size: 17px; }
+  #context { flex: 1; align-items: center; }
+  #context:not([data-busy]) { display: none; }
+  #context .set { box-shadow: none; }
+  #held { flex: 1; min-width: 0; } .set input { width: 100%; min-width: 0; }
+  #stations { display: grid; grid-template-columns: 1fr 1fr; padding: 0 6px 8px; max-height: 38vh; }
+  #stations button { grid-template-columns: 36px minmax(0, 1fr); gap: 0 8px; padding: 3px 6px; }
+  #stations i { display: none; }
+  .bar { top: 8px; left: 8px; right: 8px; gap: 6px; flex-wrap: nowrap; }
+  .set button { padding: 0 10px; height: 44px; }
+  .set button:has(svg) span, #in, #out { display: none; } .set svg { display: block; }
+}
+</style>
+</head>
+<body class="give">
+<aside>
+  <header id="head"><h1>Garden map</h1><span id="saved" role="status"></span></header>
+  <ul id="stations" aria-label="Sprinkler stations"></ul>
+</aside>
+<main>
+  <div class="bar">
+    <div class="set" id="tools" role="group" aria-label="Tools">
+      <button data-tool="give" aria-pressed="true">Water</button><button data-tool="split" aria-pressed="false">Split</button><button data-tool="draw" aria-pressed="false">Draw</button><button data-tool="edit" aria-pressed="false">Edit</button>
+    </div>
+    <div id="context">
+      <div class="set" id="held" hidden><input id="name" aria-label="Name" maxlength="60" autocomplete="off"></div>
+      <div class="set" id="kinds" role="group" aria-label="Lawn or bed" hidden><button data-kind="bed" aria-pressed="true">Bed</button><button data-kind="lawn" aria-pressed="false">Lawn</button></div>
+      <div class="set" id="away" hidden><button id="remove" class="remove">Remove</button></div>
+      <div id="say" role="status" hidden></div>
+    </div>
+    <div class="set push" role="group" aria-label="View">
+      <button id="undo" disabled aria-label="Undo"><svg viewBox="0 0 20 20"><path d="M7 4 3 8l4 4M3.500 8H12a5 5 0 0 1 0 10H8"/></svg><span>Undo</span></button>
+      <button id="redo" disabled aria-label="Redo"><svg viewBox="0 0 20 20"><path d="m13 4 4 4-4 4M16.500 8H8a5 5 0 0 0 0 10h4"/></svg><span>Redo</span></button>
+      <button id="turn" aria-label="Turn the map"><svg viewBox="0 0 20 20"><path d="M16.500 10a6.500 6.500 0 1 1-2-4.700M15 1.500v4h-4"/></svg><span>Turn</span></button>
+      <button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+  <svg id="map" role="application" aria-label="The garden from above">
+    <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#ffffff2e"/><rect width="2" height="7" fill="#ffffffb0"/></pattern></defs>
+    <image id="photo" href="top.png" preserveAspectRatio="none"/>
+    <g id="areas"></g><g id="names"></g><g id="over"></g>
+  </svg>
+</main>
+<script src="polygon-clipping.min.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s), svg = $("#map"), clip = polygonClipping, M = 40;          // the drawing's units: 40 to a metre
+const PALETTE = ["#ffd21f", "#2f6bff", "#ff7a1a", "#a53dff", "#ff4d94", "#b3a6ff", "#e5231b", "#1f2a8a", "#8c1239", "#ffb59e", "#ff2bd6", "#dfe4ff", "#0a5230"], colour = key => { const i = map.stations.findIndex(s => s.key === key); return i < 0 ? "#fff" : PALETTE[i % PALETTE.length]; };
+let map, tool = "give", brush = null, kind = "bed", held = null, past = [], future = [], turn = 2, view, home, ink = null, picked = null, close = false;
+const small = matchMedia("(max-width: 760px)");
+const now = () => JSON.stringify(map.areas), areaOf = id => map.areas.find(a => a.id === id);
+
+// --- where things are: metres to the drawing, either way up
+const wide = () => (map.view.right - map.view.left) * M, high = () => (map.view.high - map.view.low) * M;
+const W = () => turn % 2 ? high() : wide(), H = () => turn % 2 ? wide() : high();                      // as it lies on the screen, after its quarter turns
+const put = ([x, y]) => { const u = (x - map.view.left) * M, v = (map.view.high - y) * M; return [[u, v], [high() - v, u], [wide() - u, high() - v], [v, wide() - u]][turn]; };
+const lift = ([a, b]) => { const [u, v] = [[a, b], [b, high() - a], [wide() - a, high() - b], [wide() - b, a]][turn]; return [map.view.left + u / M, map.view.high - v / M]; };
+const path = rings => rings.map(r => "M" + r.map(p => put(p).map(n => n.toFixed(1)).join(",")).join("L") + "Z").join("");
+const make = (tag, more, inside) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in more) e.setAttribute(k, more[k]); if (inside !== undefined) e.textContent = inside; return e; };
+const at = e => { const m = svg.getScreenCTM().inverse(); return [e.clientX * m.a + m.e, e.clientY * m.d + m.f]; };
+const unit = () => 1 / svg.getScreenCTM().a;                                                          // one point of the screen, in the drawing
+
+// --- shapes
+const ringArea = r => Math.abs(r.reduce((s, [x, y], i) => { const [a, b] = r[(i + 1) % r.length]; return s + x * b - a * y; }, 0)) / 2;
+const size = a => ringArea(a.rings[0]) - a.rings.slice(1).reduce((s, r) => s + ringArea(r), 0);
+const round = r => r.map(p => p.map(v => Math.round(v * 100) / 100));
+const opened = poly => poly.map(r => round(r.slice(0, -1))).filter(r => r.length > 2);
+const inside = ([x, y], rings) => rings.reduce((odd, r) => { r.forEach(([x0, y0], i) => { const [x1, y1] = r[(i + 1) % r.length]; if ((y0 > y) !== (y1 > y) && x < (x1 - x0) * (y - y0) / (y1 - y0) + x0) odd = !odd; }); return odd; }, false);
+function middle(rings) {                                                                               // the spot furthest from every edge, for the name
+  const xs = rings[0].map(p => p[0]), ys = rings[0].map(p => p[1]), lo = [Math.min(...xs), Math.min(...ys)], hi = [Math.max(...xs), Math.max(...ys)];
+  const mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2], step = Math.max(hi[0] - lo[0], hi[1] - lo[1]) / 36; let best = mid, far = -1, top = -1e9;
+  const room = p => inside(p, rings) ? Math.min(...rings.flatMap(r => r.map((a, i) => fromLine(p, a, r[(i + 1) % r.length])))) : -1;
+  for (let x = lo[0] + step / 2; x < hi[0]; x += step) for (let y = lo[1] + step / 2; y < hi[1]; y += step) { const d = room([x, y]), good = d - .05 * Math.hypot(x - mid[0], y - mid[1]); if (d > 0 && good > top) { top = good; far = d; best = [x, y]; } }
+  return [best, far];
+}
+function across(spot, rings, up) {                                                                      // how wide the area is on the screen on either side of a spot, or how tall
+  const way = q => up ? q.reverse() : q, [u, v] = way(put(spot)); let left = 1e9, right = 1e9;
+  for (const r of rings) r.forEach((p, i) => { const [a, b] = way(put(p)), [c, d] = way(put(r[(i + 1) % r.length])); if ((b > v) !== (d > v)) { const e = a + (v - b) / (d - b) * (c - a) - u; if (e < 0) left = Math.min(left, -e); else right = Math.min(right, e); } });
+  return 2 * Math.min(left, right);
+}
+function fromLine([x, y], [ax, ay], [bx, by]) { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - ax - t * dx, y - ay - t * dy); }
+function fewer(ps, near) {                                                                             // a drawn line with only the corners that matter
+  if (ps.length < 3) return ps;
+  let far = 0, k = 0; ps.forEach((p, i) => { const d = fromLine(p, ps[0], ps[ps.length - 1]); if (d > far) { far = d; k = i; } });
+  return far < near ? [ps[0], ps[ps.length - 1]] : [...fewer(ps.slice(0, k + 1), near).slice(0, -1), ...fewer(ps.slice(k), near)];
+}
+const strips = line => line.slice(1).map((b, i) => { const a = line[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l * .004, (b[0] - a[0]) / l * .004], e = [(b[0] - a[0]) / l * .004, (b[1] - a[1]) / l * .004];
+  return [[[a[0] - e[0] + n[0], a[1] - e[1] + n[1]], [b[0] + e[0] + n[0], b[1] + e[1] + n[1]], [b[0] + e[0] - n[0], b[1] + e[1] - n[1]], [a[0] - e[0] - n[0], a[1] - e[1] - n[1]]]]; });
+const nextId = () => Math.max(0, ...map.areas.map(a => a.id)) + 1;
+function cutBy(area, shape) {                                                                          // what is left of an area, as one or more areas
+  return clip.difference(area.rings, ...shape).map(opened).filter(r => r.length && ringArea(r[0]) > .05).sort((a, b) => ringArea(b[0]) - ringArea(a[0]));
+}
+
+// --- changes
+function change(fn) { const before = now(); fn(); if (now() !== before) { past.push(before); if (past.length > 200) past.shift(); future = []; save(); } paint(); }
+function step(from, to) { if (!from.length) return; picked = null; to.push(now()); map.areas = JSON.parse(from.pop()); if (!areaOf(held)) held = null; save(); paint(); }
+let waiting, speaking;
+function save() { clearTimeout(waiting); $("#saved").textContent = ""; waiting = setTimeout(async () => {
+  try { const r = await fetch("map", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(map) }); if (!r.ok) throw 0; $("#saved").className = ""; $("#saved").textContent = "Saved " + new Date().toTimeString().slice(0, 5); }
+  catch { $("#saved").className = "bad"; $("#saved").textContent = "Not saved"; waiting = setTimeout(save, 4000); } }, 300); }
+function say(text) { const s = $("#say"); s.textContent = text; s.hidden = !text; $("#context").toggleAttribute("data-busy", tool !== "give" || !!text); clearTimeout(speaking); }
+function sayOnce(text) { say(text); speaking = setTimeout(() => say(hint()), 2600); }
+const hint = () => tool === "split" ? "Draw a line right across" : tool === "draw" ? "Drag round it or tap corners" : tool === "edit" && !held ? "Tap a lawn or bed" : "";
+
+// --- the picture
+function paint() {
+  const u = unit(), areas = $("#areas"), names = $("#names"), over = $("#over");
+  areas.replaceChildren(); names.replaceChildren(); over.replaceChildren();
+  for (const a of map.areas) {
+    const p = make("path", { d: path(a.rings), class: "area" + (a.station ? "" : " free") + (a.id === held || (ink && ink.through === a.id) ? " held" : ""), "fill-rule": "evenodd", "data-id": a.id, "data-station": a.station || "" });
+    if (a.station) { p.style.fill = colour(a.station); p.style.fillOpacity = .78; }
+    p.append(make("title", {}, a.name + (a.station ? ", " + a.station : ""))); areas.append(p);
+  }
+  const named = new Set(), write = (a, shown, [x, y], px, up) => names.append(make("text", { x, y, class: "name" + (a.station ? "" : " free"), "font-size": px * u, "stroke-width": 3.2 * u, ...(up ? { transform: `rotate(-90 ${x} ${y})` } : {}) }, shown));
+  const spots = new Map(map.areas.map(a => [a, middle(a.rings)]));
+  for (const a of map.areas) {
+    const [spot, far] = spots.get(a), s = map.stations.find(s => s.key === a.station), room = far * 2 * M / u, px = Math.min(16, Math.max(12, room * .32)), fits = (t, free) => t.length * px * .6 < free - 4;
+    const words = a.id === held ? [a.name] : s ? [s.key + " " + s.name, s.key] : [a.name], flat = across(spot, a.rings) / u, tall = across(spot, a.rings, true) / u;
+    const shown = room < 13 ? null : words.find(t => fits(t, flat)), up = room < 13 || shown === words[0] ? null : words.find(t => fits(t, tall));
+    if (shown || up) { const lie = up && (!shown || up === words[0]); write(a, lie ? up : shown, put(spot), px, lie); if (s) named.add(s.key); }
+  }
+  for (const s of map.stations) if (!named.has(s.key)) { const a = map.areas.filter(a => a.station === s.key).sort((a, b) => size(b) - size(a))[0]; if (a) write(a, s.key, put(spots.get(a)[0]), 12); }
+  if (tool === "edit" && held) handles(areaOf(held), u);
+  if (ink) over.append(make("path", { d: ink.points.length ? "M" + ink.points.map(p => put(p).join(",")).join("L") + (ink.shape && ink.points.length > 2 ? "Z" : "") : "", class: "ink" + (ink.shape ? " shape" : "") }));
+  if (ink && ink.shape && ink.taps) { const [x, y] = put(ink.points[0]); over.append(make("circle", { cx: x, cy: y, r: 8 * u, class: "corner" })); }
+  for (const b of document.querySelectorAll("#stations button")) {
+    const key = b.dataset.key, m2 = map.areas.filter(a => (a.station || "") === key).reduce((s, a) => s + size(a), 0);
+    b.setAttribute("aria-pressed", tool === "give" && brush === key); b.querySelector("i").textContent = m2 ? Math.round(m2) + " m²" : "";
+    if (key) { const own = [...new Set(map.areas.filter(a => a.station === key).map(a => a.name.replace(/ \d+$/, "")))].join(", "), it = map.stations.find(s => s.key === key); b.querySelector("small").textContent = own.toLowerCase() === it.name.toLowerCase() ? "" : own; }
+  }
+  for (const b of document.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", b.dataset.tool === tool);
+  const it = areaOf(held);
+  $("#kinds").hidden = !((tool === "draw" && !ink) || (tool === "edit" && it && !picked)); $("#held").hidden = $("#away").hidden = !(tool === "edit" && it);
+  $("#remove").textContent = picked ? "Remove corner" : "Remove"; $("#say").hidden = !$("#say").textContent || (small.matches && !$("#kinds").hidden && tool === "edit");
+  $("#context").toggleAttribute("data-busy", tool !== "give" || !$("#say").hidden);
+  for (const b of document.querySelectorAll("[data-kind]")) b.setAttribute("aria-pressed", b.dataset.kind === (tool === "edit" && it ? it.kind : kind));
+  if (it && document.activeElement !== $("#name")) $("#name").value = it.name;
+  $("#undo").disabled = !past.length && !ink?.taps; $("#redo").disabled = !future.length; document.body.className = tool;
+}
+function handles(a, u) {
+  const dot = small.matches ? 5 : 6.5;
+  a.rings.forEach((r, i) => r.forEach((p, j) => {
+    const q = r[(j + 1) % r.length], [x, y] = put(p), [mx, my] = put([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]);
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) * M / u > 44) $("#over").append(make("circle", { cx: mx, cy: my, r: (dot - 2) * u, class: "between" }));
+    $("#over").append(make("circle", { cx: x, cy: y, r: dot * u, class: "corner" + (picked && picked[0] === i && picked[1] === j ? " picked" : "") }));
+  }));
+}
+function nearest(a, [x, y]) {                                                                          // the corner, or the middle of an edge, under the finger
+  const u = unit(), reach = small.matches ? 24 : 14; let best = null, d = reach;
+  a.rings.forEach((r, i) => r.forEach((p, j) => {
+    const q = r[(j + 1) % r.length], [cx, cy] = put(p), [mx, my] = put([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]), dc = Math.hypot(cx - x, cy - y) / u, dm = Math.hypot(mx - x, my - y) / u + 3;
+    if (dc < d) { d = dc; best = { i, j }; }
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) * M / u > 44 && dm < d) { d = dm; best = { i, j, add: true }; }
+  }));
+  return best;
+}
+function closer(a) {                                                                                   // on a phone the corners need room: fill the screen with the area
+  if (!small.matches) return; const b = svg.getBoundingClientRect(), top = $(".bar").offsetHeight + 34, ps = a.rings[0].map(put), xs = ps.map(p => p[0]), ys = ps.map(p => p[1]);
+  const w0 = Math.max(...xs) - Math.min(...xs), h0 = Math.max(...ys) - Math.min(...ys), w = Math.min(home, Math.max(w0 * b.width / (b.width - 72), h0 * b.width / (b.height - top - 40), home / 7));
+  look((Math.max(...xs) + Math.min(...xs) - w) / 2, (Math.max(...ys) + Math.min(...ys)) / 2 - (top + (b.height - top - 20) / 2) * w / b.width, w); close = true;
+}
+function look(x, y, w) { const b = svg.getBoundingClientRect(); view = [x, y, w]; svg.setAttribute("viewBox", [x, y, w, w * b.height / b.width].join(" ")); }
+function fit() { const b = svg.getBoundingClientRect(), top = $(".bar").offsetHeight + 18, free = b.height - top - 10, w = Math.max(W() * b.width / (b.width - 20), H() * b.width / free); close = false; look((W() - w) / 2, -(top + (free - H() * b.width / w) / 2) * w / b.width, w); home = w; }
+function zoom(by, [cx, cy]) { const w = Math.min(home * 1.15, Math.max(home / 12, view[2] / by)), k = w / view[2]; look(cx - (cx - view[0]) * k, cy - (cy - view[1]) * k, w); paint(); }
+function centre() { const b = svg.viewBox.baseVal; return [b.x + b.width / 2, b.y + b.height / 2]; }
+
+// --- the tools
+function under(line) {                                                                                 // the area most of the line runs through
+  const on = {}; line.slice(1).forEach((b, i) => { const a = line[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .1)); for (let k = 0; k < n; k++) { const t = (k + .5) / n, it = map.areas.find(o => inside([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], o.rings)); if (it) on[it.id] = (on[it.id] || 0) + 1 / n * Math.hypot(b[0] - a[0], b[1] - a[1]); } });
+  return +Object.keys(on).sort((a, b) => on[b] - on[a])[0] || null;
+}
+function split(line) {
+  line = fewer(line, .12); if (line.length < 2) return; const it = areaOf(under(line)); if (!it) return paint();
+  const past_ = (a, b) => { const l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [a[0] + (a[0] - b[0]) / l * .5, a[1] + (a[1] - b[1]) / l * .5]; }, n = line.length;      // half a metre further at both ends, for a line that stops just short
+  const bits = cutBy(it, strips([past_(line[0], line[1]), ...line.slice(n > 2 ? 1 : n, -1), past_(line[n - 1], line[n - 2])]));
+  if (bits.length < 2) { sayOnce("Cross it from edge to edge"); return paint(); }
+  change(() => { it.rings = bits[0]; bits.slice(1).forEach((b, i) => map.areas.push({ ...it, id: nextId(), name: it.name.replace(/ \d+$/, "") + " " + (i + 2), rings: b })); });
+  choose("give");
+}
+function settle(a) {                                                                                   // after its edge is moved: no ground belongs to two areas
+  const whole = clip.union([a.rings[0]]);                                                              // an edge dragged across itself: keep the larger part
+  if (whole.length > 1) a.rings = [whole.map(opened).sort((x, y) => ringArea(y[0]) - ringArea(x[0]))[0][0], ...a.rings.slice(1)];
+  let id = nextId(); const rest = [];
+  for (const o of map.areas) {
+    const over = o === a ? 0 : clip.intersection(o.rings, a.rings).reduce((s, p) => s + ringArea(p[0]), 0);
+    const true_ = o === a ? 0 : clip.union(o.rings).map(opened).reduce((s, r) => s + size({ rings: r }), 0);        // a hole dragged past its lawn's own edge no longer counts whole
+    if (o === a || (over < .03 && Math.abs(true_ - size(o)) < .03)) rest.push(o); else cutBy(o, [a.rings]).forEach((rings, i) => rest.push({ ...o, id: i ? id++ : o.id, rings }));
+  }
+  map.areas = rest;
+}
+function finish() {
+  let ring = ink.taps ? ink.points : fewer([...ink.points, ink.points[0]], .1).slice(0, -1); ink = null;
+  if (ring.length < 3 || ringArea(ring) < .05) return paint();
+  const shapes = clip.union([ring]).map(opened);                                                        // a line that crosses itself is tidied first
+  change(() => {
+    let id = nextId(); const rest = [];
+    for (const a of map.areas) cutBy(a, shapes).forEach((rings, i) => rest.push({ ...a, id: i ? id++ : a.id, rings }));      // a new bed takes its ground from the lawn it lies in
+    for (const rings of shapes) { held = id++; rest.push({ id: held, kind, name: kind === "bed" ? "New bed" : "New lawn", station: null, rings }); }
+    map.areas = rest;
+  });
+  choose("edit", true); if (!small.matches) { $("#name").focus(); $("#name").select(); }
+}
+function choose(next, keep) { tool = next; ink = null; picked = null; if (!keep) { held = null; if (close) fit(); } else if (held) closer(areaOf(held)); if (tool === "give" && brush === null) brush = map.stations[0].key; say(hint()); paint(); }
+
+const fingers = new Map(); let grab = null;
+svg.addEventListener("pointerdown", e => {
+  if (e.button > 1) return; svg.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); $("#name").blur();
+  if (fingers.size === 2) { if (ink && !ink.taps) ink = null; const [a, b] = [...fingers.values()]; grab = { pinch: Math.hypot(a[0] - b[0], a[1] - b[1]) }; return paint(); }
+  const p = at(e), t = e.target, spot = lift(p); grab = { from: [e.clientX, e.clientY], p, moved: false, id: +t.dataset.id || null, pan: e.button === 1 };
+  const near = tool === "edit" && held && !grab.pan && nearest(areaOf(held), p);
+  if (near) {
+    const a = areaOf(held), { i, j } = near; grab.before = now(); grab.at = near.add ? null : [i, j];
+    if (near.add) { const r = a.rings[i], q = r[(j + 1) % r.length], mid = [(r[j][0] + q[0]) / 2, (r[j][1] + q[1]) / 2]; grab.corners = []; for (const o of map.areas) for (const s of o.rings) for (let k = s.length - 1; k >= 0; k--) { const n = s[(k + 1) % s.length], same = (u, v) => Math.hypot(u[0] - v[0], u[1] - v[1]) < .03; if ((same(s[k], r[j]) && same(n, q)) || (same(s[k], q) && same(n, r[j]))) { const c = [...mid]; s.splice(k + 1, 0, c); grab.corners.push(c); } } }
+    else { const c = a.rings[i][j]; grab.corners = map.areas.flatMap(o => o.rings.flatMap(r => r.filter(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < .03))); }
+  } else if (tool === "split") ink = { points: [spot] };
+  else if (tool === "draw" && !ink) ink = { points: [spot], shape: true };
+});
+svg.addEventListener("pointermove", e => {
+  if (!fingers.has(e.pointerId)) return; const was = fingers.get(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), u = unit(), mid = at({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 }); look(view[0] - (e.clientX - was[0]) / 2 * u, view[1] - (e.clientY - was[1]) / 2 * u, view[2]); if (grab?.pinch) zoom(d / grab.pinch, mid); grab = { pinch: d }; return; }
+  if (!grab || grab.pinch) return;
+  if (!grab.moved && Math.hypot(e.clientX - grab.from[0], e.clientY - grab.from[1]) < 6) return; grab.moved = true;
+  const spot = lift(at(e));
+  if (grab.corners) { for (const c of grab.corners) { c[0] = Math.round(spot[0] * 100) / 100; c[1] = Math.round(spot[1] * 100) / 100; } paint(); }
+  else if (ink && !ink.taps && !grab.pan) { ink.points.push(spot); if (tool === "split") ink.through = under(ink.points); paint(); }
+  else if (!ink || grab.pan) { const u = unit(); look(view[0] - (e.clientX - was[0]) * u, view[1] - (e.clientY - was[1]) * u, view[2]); }
+});
+function up(e) {
+  if (!fingers.delete(e.pointerId)) return; const g = grab; if (fingers.size) return; grab = null; if (!g || g.pinch) return;
+  if (g.corners) {
+    if (!g.moved) { map.areas = JSON.parse(g.before); picked = g.at && String(picked) !== String(g.at) ? g.at : null; return paint(); }
+    picked = null; settle(areaOf(held)); if (now() !== g.before) { past.push(g.before); future = []; save(); } return paint();
+  }
+  if (e.type === "pointercancel") { if (ink && !ink.taps) ink = null; return paint(); }
+  if (tool === "split") { const line = ink?.points || []; ink = null; return g.moved ? split(line) : paint(); }
+  if (tool === "draw" && ink) {
+    if (g.moved && !ink.taps) return finish();
+    const spot = lift(g.p); if (!ink.taps) { ink.taps = true; return paint(); }
+    const [x, y] = put(ink.points[0]), [a, b] = g.p; if (ink.points.length > 2 && Math.hypot(a - x, b - y) < 16 * unit()) return finish();
+    ink.points.push(spot); return paint();
+  }
+  if (g.moved) return;
+  if (tool === "give" && g.id && brush !== null) change(() => { const a = areaOf(g.id); a.station = a.station === brush ? null : brush || null; });
+  else if (tool === "edit") { held = g.id === held ? held : g.id; picked = null; say(hint()); if (held) closer(areaOf(held)); else if (close) fit(); paint(); }
+}
+svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+svg.addEventListener("wheel", e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0016)), at(e)); }, { passive: false });
+$("#tools").onclick = e => e.target.dataset.tool && choose(e.target.dataset.tool);
+$("#kinds").onclick = e => { const k = e.target.dataset.kind; if (!k) return; if (tool === "edit" && held) change(() => areaOf(held).kind = k); else { kind = k; paint(); } };
+$("#name").onchange = e => held && e.target.value.trim() && change(() => areaOf(held).name = e.target.value.trim());
+$("#name").onkeydown = e => { if (e.key === "Enter") e.target.blur(); };
+function dropCorner() {
+  const [i, j] = picked, c = areaOf(held).rings[i][j]; picked = null;
+  change(() => { for (const a of map.areas) for (const r of a.rings) { const k = r.findIndex(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < .03); if (k >= 0 && r.length > 3) r.splice(k, 1); } settle(areaOf(held)); });
+}
+$("#remove").onclick = () => { if (picked) return dropCorner(); change(() => { map.areas = map.areas.filter(a => a.id !== held); held = null; }); say(hint()); };
+const undo = () => { if (ink?.taps) { ink.points.pop(); if (!ink.points.length) ink = null; return paint(); } step(past, future); };
+$("#undo").onclick = undo; $("#redo").onclick = () => step(future, past);
+$("#in").onclick = () => zoom(1.5, centre()); $("#out").onclick = () => zoom(1 / 1.5, centre());
+$("#turn").onclick = () => { turn = (turn + 1) % 4; localStorage.turn = turn; place(); fit(); paint(); };
+addEventListener("keydown", e => {
+  if (e.target.matches("input")) return; const z = e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey);
+  if (z) { e.preventDefault(); e.shiftKey ? step(future, past) : undo(); } else if (e.key === "Escape") { ink = null; if (picked) picked = null; else held = null; say(hint()); paint(); }
+  else if (e.key === "Enter" && ink?.taps && ink.points.length > 2) finish(); else if (e.key === "Delete" && tool === "edit" && held) $("#remove").click();
+});
+function place() { const p = $("#photo"); p.setAttribute("width", wide()); p.setAttribute("height", high()); p.setAttribute("transform", ["", `translate(${high()} 0) rotate(90)`, `rotate(180 ${wide() / 2} ${high() / 2})`, `translate(0 ${wide()}) rotate(-90)`][turn]); }
+function list() {
+  const dark = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return r * .3 + g * .59 + b * .11 < 130; };
+  for (const s of [...map.stations, { key: "", name: "No sprinkler" }]) {
+    const li = document.createElement("li"), b = document.createElement("button"), c = colour(s.key); b.dataset.key = s.key; if (!s.key) b.className = "none";
+    const n = document.createElement("b"), t = document.createElement("span"), i = document.createElement("i"); n.textContent = s.key; t.textContent = s.name; if (s.key) { n.style.background = `color-mix(in srgb, ${c} 78%, #6b8a3a)`; n.style.color = dark(c) ? "#fff" : "#14202b"; }
+    t.append(document.createElement("small"));
+    b.append(n, t, i); li.append(b); $("#stations").append(li);
+    b.onclick = () => { brush = s.key; choose("give"); };
+    b.onpointerenter = () => document.querySelectorAll(`.area[data-station="${s.key}"]`).forEach(p => p.classList.add("lit")); b.onpointerleave = () => document.querySelectorAll(".area.lit").forEach(p => p.classList.remove("lit"));
+  }
+}
+(async () => {
+  map = await (await fetch("map")).json(); document.title = "Garden map: " + map.name; turn = localStorage.turn !== undefined ? +localStorage.turn : svg.clientWidth < svg.clientHeight ? 3 : 2;
+  list(); place(); fit(); choose("give"); 
+  const arrange = () => (small.matches ? $("#head") : $(".bar")).insertBefore($("#context"), small.matches ? $("#saved") : $(".push")); arrange(); small.onchange = arrange;
+  let was = svg.getBoundingClientRect(); fit(); paint();
+  new ResizeObserver(() => { const b = svg.getBoundingClientRect(); if (Math.abs(b.width - was.width) + Math.abs(b.height - was.height) < 1) return;
+    if (view[2] > home * .99) fit(); else { const k = view[2] / was.width; look(view[0] + (was.width - b.width) / 2 * k, view[1] + (was.height - b.height) / 2 * k, b.width * k); } was = b; paint(); }).observe(svg);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 tools/*)",
+      "Bash(.venv/bin/python tools/*)",
+      "Bash(.venv/bin/python example/*)",
+      "Bash(.venv/bin/python -m pytest *)",
+      "Bash(.venv/bin/python -m http.server *)",
+      "Bash(blender -b * -P tools/*)",
+      "Bash(blender -b * -P example/*)",
+      "Bash(node tools/*)",
+      "Bash(node tests/*)",
+      "Bash(bash guide/pictures/*)",
+      "Bash(ffmpeg *)",
+      "Bash(ffprobe *)",
+      "Bash(nvidia-smi *)",
+      "Bash(uv venv *)",
+      "Bash(uv pip install *)",
+      "Bash(npm install)",
+      "Bash(npx playwright install chromium)"
+    ]
+  }
+}

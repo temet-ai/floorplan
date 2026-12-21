@@ -1,0 +1,9 @@
+{
+  "name": "floorplan",
+  "description": "A step-by-step guide, tools, skills and agents for putting a house on its Home Assistant dashboard, from its architect's drawings through a checked Blender model",
+  "author": {
+    "name": "Dawid du Toit"
+  },
+  "skills": "./skills/",
+  "version": "0.2.0"
+}

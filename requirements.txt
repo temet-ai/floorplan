@@ -1,0 +1,10 @@
+# For the tools that run outside Blender. Blender brings its own numpy and OpenColorIO.
+numpy>=1.24
+scipy>=1.10
+pillow>=10
+opencv-python-headless>=5
+pymupdf
+shapely
+pycolmap==4.2.1
+websocket-client
+pytest

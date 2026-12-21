@@ -1,0 +1,10 @@
+{
+  "name": "floorplan",
+  "private": true,
+  "description": "For looking at the dashboard in a browser (tools/home-assistant/look.mjs) and the page test (tests/pages.mjs)",
+  "type": "module",
+  "devDependencies": {
+    "playwright": "^1.60.0"
+  },
+  "license": "MIT"
+}

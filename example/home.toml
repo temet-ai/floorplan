@@ -1,0 +1,228 @@
+# Weatherwax Cottage, a made-up house. Every tool reads this file; tools/home.py says how.
+
+[home]
+name = "Weatherwax Cottage"
+build = "build.py"
+model = "build/model.blend"
+pictures = "build/pictures"
+garden = "garden"
+
+[plans]
+folder = "plans"               # panels.json, and what tools/plans/catalog.py makes from it
+pdfs = "plans"
+wall_pen = 0.8                 # walls are drawn with a pen at least this wide, so a wall left out of the model is found too
+
+[plans.sheets.ground-floor]    # where the panel's top left corner lies in the model, in metres, and the sheet's scale
+corner = [-1.5019, 8.7009]
+scale = 50
+
+[plans.sheets.loft]
+corner = [-1.0019, 7.7059]
+scale = 50
+
+[plans.sheets.site]
+corner = [-7.0037, 14.7009]
+scale = 100
+
+[[plans.check]]                # tools/model/plan_check.py: cut the model at these heights and hold it against these panels
+name = "ground floor"
+heights = [1.5]
+panels = ["ground-floor"]
+area = [-0.5, 11.3, -0.5, 7.7]
+
+[[plans.check]]
+name = "loft"
+heights = [3.5]
+panels = ["loft"]
+area = [-0.5, 4.0, -0.5, 7.7]
+
+[place]                        # for the sun; from the pin on the map and the drawing's north arrow
+latitude = -33.86
+longitude = 151.21
+north = 0                      # degrees that north lies anticlockwise from the model's +y
+
+[view]                         # printed once by `cutaway.py ... frame`; never change it, or old pictures no longer lie on new ones
+turn = 135
+tilt = 54.7356
+size = [2400, 1600]
+where = [70.6575, 70.4711, 66.7175]
+metres = 27.4442
+
+[cut]
+height = 2.20                  # everything above this comes off, so the window heads stay
+through = ["Walls", "Openings", "Fittings", "Floors"]
+off = ["Roofs"]
+
+[[storey]]                     # a room over other rooms: drawn in its place, and lifted off to see what is under it
+name = "loft"
+says = "Loft"
+box = [0.0, 3.8, 0.0, 7.2]
+floor = 2.75
+cut = 4.00
+
+# ---- lamps: `of` names objects in the model, `stronger` makes a lamp show from as far away as the camera stands
+[lamps.front_room]
+name = "Front room lamp"
+of = ["Lamp_Front_Room"]
+stronger = 2
+
+[lamps.kitchen]
+name = "Kitchen lamps"
+of = ["Lamp_Kitchen_1", "Lamp_Kitchen_2"]
+stronger = 2
+
+[lamps.bedroom]
+name = "Bedroom lamp"
+of = ["Lamp_Bedroom"]
+stronger = 2
+
+[lamps.bathroom]
+name = "Bathroom light"
+of = ["Lamp_Bathroom"]
+stronger = 2
+
+[lamps.loft]
+name = "Loft lamp"
+of = ["Lamp_Loft"]
+stronger = 2
+
+[lamps.porch]
+name = "Porch lamp"
+of = ["Lamp_Porch"]
+stronger = 4
+
+# ---- rooms: oblongs in metres, [x from, x to, y from, y to], inside the walls
+[rooms.front_room]
+name = "Front room"
+boxes = [[0.25, 6.20, 3.30, 6.95]]
+
+[rooms.kitchen]
+name = "Kitchen"
+boxes = [[0.25, 6.20, 0.25, 3.30]]
+
+[rooms.bedroom]
+name = "Bedroom"
+boxes = [[6.32, 10.55, 3.00, 6.95]]
+
+[rooms.bathroom]
+name = "Bathroom"
+boxes = [[6.32, 9.00, 0.25, 2.88]]
+
+[rooms.larder]
+name = "Larder"
+boxes = [[9.12, 10.55, 0.25, 2.88]]
+
+[rooms.loft]
+name = "Loft"
+boxes = [[0.25, 3.80, 1.45, 5.75]]
+storey = "loft"
+
+[rooms.garden]
+name = "Front garden"
+outside = true
+boxes = [[-3.6, 4.6, 8.1, 13.6], [5.6, 14.4, 8.1, 13.6]]
+
+# ---- alarm zones: a whole room, or oblongs outside for a beam
+[alarm.z1]
+name = "Zone 1 Front room"
+room = "front_room"
+
+[alarm.z2]
+name = "Zone 2 Bedroom"
+room = "bedroom"
+
+[alarm.z3]
+name = "Zone 3 Garden beam"
+outside = true
+boxes = [[-3.0, 13.8, 12.4, 13.2]]
+
+# ---- things that can be pressed: an object in the model, or a place in metres
+[things.camera_gate]
+name = "Gate camera"
+at = [5.75, 7.32, 2.25]
+
+[things.aircon]
+name = "Bedroom heating"
+at = [10.45, 5.2, 2.1]
+
+[things.gate]
+name = "Gate"
+object = "Gate"
+
+[things.wifi]
+name = "Wi-Fi point"
+at = [6.05, 4.6, 1.6]
+
+[things.alarm_panel]
+name = "Alarm"
+at = [5.9, 6.85, 1.4]
+
+[things.water_controller]
+name = "Sprinkler controller"
+at = [10.95, 2.4, 1.3]
+
+# ---- Home Assistant: which entity belongs to what. Everything below names ids from [rooms], [lamps], [alarm], [things] and the garden map
+[home_assistant]
+url_path = "house-map"
+title = "House"
+base = "/local/house/"
+www = "build/home-assistant/www/house"      # on this machine. For a real one: host = "the name ssh knows it by" and www = "/config/www/house"
+weather = "weather.cottage"
+drawer = ["alarm_control_panel.cottage", "switch.sprinklers", "sensor.outside_temperature", "climate.bedroom"]
+
+[home_assistant.lamps]
+front_room = "light.front_room"
+kitchen = "light.kitchen"
+bedroom = "light.bedroom"
+bathroom = "light.bathroom"
+loft = "light.loft"
+porch = "light.porch"
+
+[home_assistant.rooms]
+front_room = ["light.front_room", "binary_sensor.front_room_motion"]
+kitchen = ["light.kitchen"]
+bedroom = ["light.bedroom", "climate.bedroom", "binary_sensor.bedroom_motion"]
+bathroom = ["light.bathroom"]
+loft = ["light.loft"]
+garden = ["camera.gate", "binary_sensor.garden_beam", "sensor.outside_temperature"]
+
+[home_assistant.stations]
+s1 = { valve = "switch.lawn_by_the_pear_tree" }
+s2 = { valve = "switch.lawn_by_the_gate" }
+s3 = { valve = "switch.herbs_and_bees_bed" }
+s4 = { valve = "switch.cabbages_and_beans" }
+
+[home_assistant.alarm]
+z1 = { entity = "binary_sensor.front_room_motion" }
+z2 = { entity = "binary_sensor.bedroom_motion" }
+z3 = { entity = "binary_sensor.garden_beam" }
+
+[home_assistant.things]
+# A camera that streams only on demand (a Eufy, say) is started when its sheet opens and stopped when it closes, after `limit` seconds at most;
+# `battery = true` shows its last picture and a button instead, so the card never wakes it. The example's camera streams all the time, so this is only an example:
+# camera_gate = { entity = "camera.gate", someone = "binary_sensor.someone_at_the_gate", stream = { start = "eufy_security.start_p2p_livestream", stop = "eufy_security.stop_p2p_livestream", limit = 120 }, battery = false }
+camera_gate = { entity = "camera.gate", someone = "binary_sensor.someone_at_the_gate" }
+aircon = { entity = "climate.bedroom" }
+wifi = { entity = "binary_sensor.wi_fi_point", group = "wifi", icon = "mdi:access-point", attention = "off" }
+alarm_panel = { entity = "alarm_control_panel.cottage" }
+water_controller = { entity = "switch.sprinklers", group = "water", icon = "mdi:water-pump", attention = "" }
+
+[home_assistant.temperature]
+bedroom = "climate.bedroom"
+
+[[home_assistant.hint]]         # shown when something is left on in a room where nothing has moved for a while
+room = "bedroom"
+motion = ["binary_sensor.bedroom_motion"]
+devices = [["light.bedroom", "Lamp"], ["climate.bedroom", "Heating"]]
+
+# ---- what the marking page asks the owner to point out (tools/marks)
+[marks.camera_gate]
+name = "Gate camera"
+kind = "aim"
+
+[marks.wifi]
+name = "Wi-Fi point"
+
+[marks.z3]
+name = "Garden beam"
+kind = "area"

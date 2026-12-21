@@ -1,0 +1,22 @@
+# Drawn or built again from what is in the repository
+build/
+__pycache__/
+.venv/
+node_modules/
+*.blend
+*.blend1
+.DS_Store
+.env
+
+# A real home stays on its owner's machine: its folder in homes/, and any footage anywhere
+homes/*
+!homes/README.md
+/footage/
+example/footage/
+example/plans/sheets/
+example/plans/panels/
+example/plans/index.html
+example/garden/top.*
+example/garden/garden-map*.json
+example/marks.json
+example/garden/heads.json

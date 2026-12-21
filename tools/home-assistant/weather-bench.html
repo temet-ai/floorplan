@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The house and its weather: bench</title>
+<style>
+body{margin:0;background:#1b202a;color:#dfe6ec;font:15px/1.4 system-ui}
+.stage{position:relative;overflow:hidden;width:100vw;height:calc(100vh - 118px);touch-action:none}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}.world img{position:absolute;inset:0;width:100%;height:100%}
+.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+form{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 14px;height:98px;box-sizing:border-box;overflow:auto;background:#12161d}
+label{display:flex;align-items:center;gap:8px}input[type=range]{width:130px}select,button{font:inherit;background:#232a36;color:inherit;border:1px solid #3a4454;padding:3px 8px}
+output{min-width:4.5em;font-variant-numeric:tabular-nums}
+</style></head><body>
+<div class="stage"><div class="world"><img class="day"><img class="night"></div><canvas class="fx"></canvas></div>
+<form>
+<label>Day <input type="range" name="day" min="0" max="364" value="353"><output></output></label>
+<label>Time <input type="range" name="hour" min="0" max="24" step="0.05" value="16.5"><output></output></label>
+<label><input type="checkbox" name="run"> Let the day run</label>
+<label>Weather <select name="cond"><option>sunny<option selected>partlycloudy<option>cloudy<option>rainy<option>pouring<option>lightning-rainy<option>fog<option>windy</select></label>
+<label>Rain <input type="range" name="mm" min="0" max="30" step="0.5" value="3"><output></output></label>
+<label>Wind <input type="range" name="wind" min="0" max="80" value="14"><output></output></label>
+<label>From <input type="range" name="from" min="0" max="359" value="150"><output></output></label>
+<label>Clouds <input type="range" name="cloud" min="0" max="100" value="45"><output></output></label>
+<label>Wet ground <input type="range" name="wet" min="0" max="1" step="0.05" value="0"><output></output></label>
+<label><input type="checkbox" name="lamps"> Lamps</label>
+<label><input type="checkbox" name="path"> Sun's way</label>
+<label>House <select name="closed"><option value="1">roof on<option value="0">roof off</select></label>
+<span id="storeys"></span>
+</form>
+<script src="house-fx.js"></script>
+<script>
+// A bench to try house-fx.js on a house's weather pictures without Home Assistant. From the repository's folder:
+//   .venv/bin/python -m http.server 8767      then http://localhost:8767/tools/home-assistant/weather-bench.html?base=/example/build/pictures/
+// Any field can be set in the address too: &cond=rainy&hour=21&closed=0&loft=1
+const $=(s)=>document.querySelector(s),stage=$(".stage"),world=$(".world"),cv=$(".fx"),ctx=cv.getContext("2d"),f=document.forms[0],q=new URLSearchParams(location.search);
+const base=q.get("base")||"/example/build/pictures/";
+let about=null,lampNames=[],storeys=[];
+fetch(base+"weather/manifest.json").then(r=>r.json()).then(a=>{about=a;lampNames=Object.keys(a.views.open.white).filter(k=>k.startsWith("lamp_")).map(k=>k.slice(5));storeys=a.storeys||[];
+  $("#storeys").innerHTML=storeys.map(s=>`<label>${s.replace(/[^\w -]/g,"")} lifted <input type="range" name="${s.replace(/[^\w-]/g,"")}" min="0" max="1" step="0.05" value="0"></label>`).join("");
+  for(const[k,v]of q)if(f[k]){f[k].type==="checkbox"?f[k].checked=v==="1":f[k].value=v}});
+for(const[k,v]of q)if(f[k]){f[k].type==="checkbox"?f[k].checked=v==="1":f[k].value=v}
+let z=+q.get("z")||1,cx=+q.get("u")||.5,cy=+q.get("v")||.5,ww,wh,tx,ty,last=0,t0=performance.now();
+function place(){const w=stage.clientWidth,h=stage.clientHeight;ww=Math.min(w,h*1.5);wh=ww/1.5;tx=w/2-cx*ww*z;ty=h/2-cy*wh*z;world.style.cssText=`width:${ww}px;height:${wh}px;transform:translate(${tx}px,${ty}px) scale(${z})`;cv.width=w*devicePixelRatio;cv.height=h*devicePixelRatio}
+addEventListener("resize",place);place();
+stage.addEventListener("wheel",(e)=>{e.preventDefault();const k=Math.exp(-e.deltaY*.0012),nz=Math.min(6,Math.max(1,z*k)),u=(e.clientX-tx)/(ww*z),v=(e.clientY-ty)/(wh*z);cx=u+(cx-u)*z/nz;cy=v+(cy-v)*z/nz;z=nz;place()},{passive:false});
+let hold=null;stage.addEventListener("pointerdown",(e)=>hold=[e.clientX,e.clientY,cx,cy]);addEventListener("pointermove",(e)=>{if(hold){cx=hold[2]-(e.clientX-hold[0])/(ww*z);cy=hold[3]-(e.clientY-hold[1])/(wh*z);place()}});addEventListener("pointerup",()=>hold=null);
+const say=(n,s)=>f[n].nextElementSibling.value=s;
+function state(t,dt){
+  if(f.run.checked)f.hour.value=(+f.hour.value+dt*.8)%24;
+  const zone=Math.round((about?.longitude||0)/15),when=new Date(Date.UTC(2026,0,1+ +f.day.value)+(+f.hour.value-zone)*36e5);      // the hour is the house's own: its time zone from its longitude
+  const hh=Math.floor(+f.hour.value),mm=Math.round((+f.hour.value-hh)*60)%60;
+  say("day",when.toLocaleDateString("en-ZA",{day:"numeric",month:"short",timeZone:"UTC"}));say("hour",`${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")}`);
+  say("mm",f.mm.value+" mm/h");say("wind",f.wind.value+" km/h");say("from",f.from.value+"°");say("cloud",f.cloud.value+"%");say("wet",f.wet.value);
+  const rainy=/rain|pour/.test(f.cond.value),lamps={};
+  if(f.lamps.checked)for(const k of lampNames)lamps[k]=1;
+  const reveal={};for(const s of storeys)reveal[s]=+(f[s.replace(/[^\w-]/g,"")]?.value||0);
+  return{t,dt,d:devicePixelRatio,view:{tx,ty,z,ww,wh},closed:+f.closed.value,night:0,when,wet:rainy?Math.max(+f.wet.value,.9):+f.wet.value,lamps,reveal,
+    weather:{cond:f.cond.value,wind_kmh:+f.wind.value,gust_kmh:+f.wind.value*1.6,bearing_from:+f.from.value,precip_mm_h:rainy?+f.mm.value:0,cloud_pct:+f.cloud.value},sun:null}
+}
+HouseFx.init({base,v:Date.now(),world,stage});
+window.frames_=0;
+function step(now){const dt=Math.min(.05,(now-last)/1000);last=now;const s=state((now-t0)/1000,dt);ctx.clearRect(0,0,cv.width,cv.height);window.drew=HouseFx.frame(ctx,s);window.frames_++;
+  if(f.path.checked){const d=devicePixelRatio,p=HouseFx.sunPath(s.when),P=(k)=>[(tx+k.x*ww*z)*d,(ty+k.y*wh*z)*d];ctx.strokeStyle="rgba(255,205,90,.55)";ctx.lineWidth=1.5*d;ctx.beginPath();p.forEach((k,i)=>i?ctx.lineTo(...P(k)):ctx.moveTo(...P(k)));ctx.stroke();
+    const k=p.reduce((a,b)=>Math.abs(b.at-s.when)<Math.abs(a.at-s.when)?b:a);if(Math.abs(k.at-s.when)<9e5){ctx.fillStyle="#ffd25a";ctx.beginPath();ctx.arc(...P(k),7*d,0,7);ctx.fill()}}
+  requestAnimationFrame(step)}
+requestAnimationFrame(step);
+</script></body></html>

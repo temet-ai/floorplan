@@ -1,0 +1,51 @@
+# The example cottage's Home Assistant: every lamp, valve and sensor is a switch one can press in the interface, so the map can be tried without a real house.
+homeassistant:
+  name: Weatherwax Cottage
+  latitude: -33.86
+  longitude: 151.21
+  unit_system: metric
+  time_zone: Australia/Sydney
+api:
+config:
+frontend:
+history:
+http:
+sun:
+input_boolean:
+  front_room_lamp: { name: "Switch: front room lamp", initial: true }
+  kitchen_lamp: { name: "Switch: kitchen lamps", initial: true }
+  bedroom_lamp: { name: "Switch: bedroom lamp" }
+  bathroom_lamp: { name: "Switch: bathroom light" }
+  loft_lamp: { name: "Switch: loft lamp" }
+  porch_lamp: { name: "Switch: porch lamp", initial: true }
+  heater: { name: "Switch: heater" }
+  front_room_motion: { name: "Pretend: movement in the front room" }
+  bedroom_motion: { name: "Pretend: movement in the bedroom" }
+  garden_beam: { name: "Pretend: garden beam broken" }
+  someone_at_the_gate: { name: "Pretend: someone at the gate" }
+  wifi_point: { name: "Pretend: Wi-Fi point online", initial: true }
+  water_1: { name: "Valve: pear tree lawn" }
+  water_2: { name: "Valve: gate lawn" }
+  water_3: { name: "Valve: herbs and bees' bed" }
+  water_4: { name: "Valve: cabbages and beans" }
+  sprinklers: { name: "Switch: sprinkler controller", initial: true }
+input_number:
+  bedroom_temperature: { name: "Pretend: bedroom temperature", min: 5, max: 35, step: 0.5, initial: 18.5, unit_of_measurement: "°C" }
+  wind: { name: "Pretend: wind", min: 0, max: 90, step: 1, initial: 14, unit_of_measurement: "km/h" }
+  outside_temperature: { name: "Pretend: outside temperature", min: -10, max: 45, step: 0.5, initial: 21.5, unit_of_measurement: "°C" }
+input_select:
+  weather: { name: "Pretend: weather", options: [sunny, partlycloudy, cloudy, rainy, pouring, lightning-rainy, fog, windy, snowy], initial: partlycloudy }
+climate:
+  - platform: generic_thermostat
+    name: Bedroom
+    heater: input_boolean.heater
+    target_sensor: sensor.bedroom_temperature
+    min_temp: 10
+    max_temp: 28
+    target_temp: 20
+    initial_hvac_mode: heat
+alarm_control_panel:
+  - platform: manual
+    name: Cottage
+    code_arm_required: false
+template: !include template.yaml

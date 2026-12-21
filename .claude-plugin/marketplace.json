@@ -1,0 +1,13 @@
+{
+  "name": "floorplan",
+  "owner": {
+    "name": "Dawid du Toit"
+  },
+  "plugins": [
+    {
+      "name": "floorplan",
+      "source": "./",
+      "description": "A step-by-step guide, tools, skills and agents for putting a house on its Home Assistant dashboard, from its architect's drawings through a checked Blender model"
+    }
+  ]
+}
